@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Svg Sql Test)
 
-qt_standard_project_setup(REQUIRES 6.5)
+qt_standard_project_setup()
 
 # Core C++ business logic, patterns, storage, models, and controller
 add_library(personal_diary_core STATIC
