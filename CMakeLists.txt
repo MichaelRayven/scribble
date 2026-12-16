@@ -92,6 +92,7 @@ set_source_files_properties(qml/theme/Theme.qml
 qt_add_qml_module(personal-diary
     URI PersonalDiary
     VERSION 1.0
+    RESOURCE_PREFIX /qt/qml
     QML_FILES
         qml/Main.qml
         qml/theme/Theme.qml
