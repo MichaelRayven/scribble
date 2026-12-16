@@ -5,7 +5,7 @@ project(PersonalDiary VERSION 1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 QuickEffects Svg Sql Test)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Svg Sql Test)
 
 qt_standard_project_setup(REQUIRES 6.5)
 
@@ -162,7 +162,6 @@ target_link_libraries(personal-diary PRIVATE
     Qt6::Qml
     Qt6::Quick
     Qt6::QuickControls2
-    Qt6::QuickEffects
     Qt6::Svg
 )
 

@@ -23,12 +23,14 @@ jobs:
           host: "windows"
           target: "desktop"
           arch: "win64_mingw"
-          modules: "qt5compat"
+          tools: "tools_mingw1310"
 
       - name: Configure & Build
         shell: bash
         run: |
-          cmake -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$Qt6_DIR"
+          cmake -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
+            -DCMAKE_PREFIX_PATH="$Qt6_DIR"
           cmake --build build-win --parallel
 
       - name: Deploy Qt dependencies (windeployqt)
