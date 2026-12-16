@@ -1,5 +1,7 @@
 # Build artifacts
 build/
+build-release/
+dist/
 out/
 cmake-build-*/
 *.o

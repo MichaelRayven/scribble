@@ -1,0 +1,99 @@
+name: Build & Release (Linux + Windows)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows (x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.2"
+          host: "windows"
+          target: "desktop"
+          arch: "win64_mingw"
+          modules: "qt5compat"
+
+      - name: Configure & Build
+        shell: bash
+        run: |
+          cmake -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$Qt6_DIR"
+          cmake --build build-win --parallel
+
+      - name: Deploy Qt dependencies (windeployqt)
+        shell: bash
+        run: |
+          mkdir -p dist/scribble-windows-x64
+          cp build-win/personal-diary.exe dist/scribble-windows-x64/Scribble.exe
+          windeployqt --release --qmldir qml dist/scribble-windows-x64/Scribble.exe
+
+      - name: Package ZIP
+        shell: pwsh
+        run: Compress-Archive -Path dist/scribble-windows-x64 -DestinationPath scribble-windows-x64.zip
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: scribble-windows-x64
+          path: scribble-windows-x64.zip
+
+  build-linux:
+    name: Linux (x64)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 6 & build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build build-essential libgl1-mesa-dev \
+            qt6-base-dev qt6-declarative-dev qt6-svg-dev qml6-module-qtquick \
+            qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+            qml6-module-qtquick-dialogs qml6-module-qtquick-effects \
+            libqt6sql6-sqlite
+
+      - name: Configure & Build
+        run: |
+          cmake -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-linux --parallel
+
+      - name: Package tar.gz
+        run: |
+          mkdir -p dist/scribble-linux-x64
+          cp build-linux/personal-diary dist/scribble-linux-x64/scribble
+          cp resources/icons/app_icon.svg dist/scribble-linux-x64/scribble.svg
+          tar -czf scribble-linux-x64.tar.gz -C dist scribble-linux-x64
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: scribble-linux-x64
+          path: scribble-linux-x64.tar.gz
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-files/*
