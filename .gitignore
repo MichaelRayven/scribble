@@ -1,0 +1,21 @@
+# Build artifacts
+build/
+out/
+cmake-build-*/
+*.o
+*.a
+*.so
+
+# Qt Creator & IDE files
+.qtcreator/
+CMakeLists.txt.user*
+*.autosave
+.vscode/
+.idea/
+
+# Local databases & temp files
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+.DS_Store
