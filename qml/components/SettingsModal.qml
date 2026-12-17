@@ -286,7 +286,7 @@ Popup {
 
             Text {
                 width: parent.width
-                text: "Некоторые горячие клавиши пересекаются. Отменить текущие изменения горячих клавиш и выйти из настроек?"
+                text: "Некоторые горячие клавиши совпадают. Выйти из настроек без сохранения изменений?"
                 font.family: Theme.fontSans
                 font.pixelSize: 13
                 lineHeight: 20
@@ -302,8 +302,17 @@ Popup {
                 spacing: 10
 
                 ScribbleButton {
+                    variant: "secondary"
+                    text: "Отмена"
+                    onClicked: {
+                        root._pendingOpenExportImport = false
+                        conflictExitDialog.close()
+                    }
+                }
+
+                ScribbleButton {
                     variant: "dangerSoft"
-                    text: "Не сохранять"
+                    text: "Выйти"
                     onClicked: {
                         conflictExitDialog.close()
                         root.restoreInitialShortcuts()
@@ -312,15 +321,6 @@ Popup {
                             root._pendingOpenExportImport = false
                             root.openExportImportRequested()
                         }
-                    }
-                }
-
-                ScribbleButton {
-                    variant: "secondary"
-                    text: "Отмена"
-                    onClicked: {
-                        root._pendingOpenExportImport = false
-                        conflictExitDialog.close()
                     }
                 }
             }
