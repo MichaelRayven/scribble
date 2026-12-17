@@ -479,6 +479,29 @@ void DiaryController::sendDesktopNotification(const QString &title, const QStrin
         {QStringLiteral("-a"), QStringLiteral("Scribble"),
          QStringLiteral("-i"), QStringLiteral("scribble"),
          title, body});
+#elif defined(Q_OS_WIN)
+    auto escapePs = [](QString s) {
+        s.replace(QLatin1Char('\''), QStringLiteral("''"));
+        return s;
+    };
+    const QString script = QStringLiteral(
+        "Add-Type -AssemblyName System.Windows.Forms;"
+        "$n = New-Object System.Windows.Forms.NotifyIcon;"
+        "$n.Icon = [System.Drawing.SystemIcons]::Information;"
+        "$n.BalloonTipTitle = '%1';"
+        "$n.BalloonTipText = '%2';"
+        "$n.Visible = $true;"
+        "$n.ShowBalloonTip(6000);"
+        "Start-Sleep -Seconds 7;"
+        "$n.Dispose()")
+        .arg(escapePs(title), escapePs(body));
+
+    QProcess::startDetached(
+        QStringLiteral("powershell.exe"),
+        {QStringLiteral("-NoProfile"),
+         QStringLiteral("-NonInteractive"),
+         QStringLiteral("-WindowStyle"), QStringLiteral("Hidden"),
+         QStringLiteral("-Command"), script});
 #else
     Q_UNUSED(title)
     Q_UNUSED(body)
