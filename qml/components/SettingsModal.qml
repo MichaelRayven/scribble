@@ -11,15 +11,63 @@ Popup {
     height: Math.min(680, Overlay.overlay ? Overlay.overlay.height - 48 : 680)
     padding: 0
     readonly property bool anyInputFocused: authorField.activeFocus || companionField.activeFocus || hoursInput.activeFocus || minutesInput.activeFocus
-    closePolicy: (capturingAction === "" && !anyInputFocused)
+    readonly property bool hasShortcutConflict: conflictMessage !== ""
+    closePolicy: (capturingAction === "" && !anyInputFocused && !hasShortcutConflict)
                  ? (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
-                 : Popup.CloseOnPressOutside
+                 : Popup.NoAutoClose
 
     signal openExportImportRequested()
 
     property string capturingAction: ""
     property string conflictMessage: ""
     property int settingsRevision: 0
+    property var _initialShortcuts: ({})
+    property bool _pendingOpenExportImport: false
+
+    function snapshotShortcuts() {
+        _initialShortcuts = {
+            newNote:       diaryController.shortcutNewNote,
+            search:        diaryController.shortcutSearch,
+            activity:      diaryController.shortcutActivity,
+            save:          diaryController.shortcutSave,
+            toggleSidebar: diaryController.shortcutToggleSidebar,
+            bold:          diaryController.shortcutBold,
+            italic:        diaryController.shortcutItalic,
+            heading:       diaryController.shortcutHeading,
+            list:          diaryController.shortcutList,
+            link:          diaryController.shortcutLink,
+            image:         diaryController.shortcutImage
+        }
+    }
+
+    function restoreInitialShortcuts() {
+        if (!_initialShortcuts || !_initialShortcuts.newNote) return
+        diaryController.shortcutNewNote       = _initialShortcuts.newNote
+        diaryController.shortcutSearch        = _initialShortcuts.search
+        diaryController.shortcutActivity      = _initialShortcuts.activity
+        diaryController.shortcutSave          = _initialShortcuts.save
+        diaryController.shortcutToggleSidebar = _initialShortcuts.toggleSidebar
+        diaryController.shortcutBold          = _initialShortcuts.bold
+        diaryController.shortcutItalic        = _initialShortcuts.italic
+        diaryController.shortcutHeading       = _initialShortcuts.heading
+        diaryController.shortcutList          = _initialShortcuts.list
+        diaryController.shortcutLink          = _initialShortcuts.link
+        diaryController.shortcutImage         = _initialShortcuts.image
+        refreshConflictBanner()
+    }
+
+    function attemptClose(openExportAfter) {
+        _pendingOpenExportImport = !!openExportAfter
+        if (hasShortcutConflict) {
+            conflictExitDialog.open()
+            return
+        }
+        root.close()
+        if (_pendingOpenExportImport) {
+            _pendingOpenExportImport = false
+            root.openExportImportRequested()
+        }
+    }
 
     readonly property var shortcutEntries: [
         { key: "newNote",       label: "Новая заметка",              seq: diaryController.shortcutNewNote,       defSeq: "Alt+D" },
@@ -47,6 +95,8 @@ Popup {
         authorField.text = diaryController.authorName
         companionField.text = diaryController.companionName
         syncTimeFromController()
+        snapshotShortcuts()
+        _pendingOpenExportImport = false
         capturingAction = ""
         refreshConflictBanner()
     }
@@ -148,6 +198,11 @@ Popup {
 
     Overlay.modal: Rectangle {
         color: Theme.bgOverlay
+        MouseArea {
+            anchors.fill: parent
+            enabled: root.hasShortcutConflict && !conflictExitDialog.opened
+            onClicked: root.attemptClose(false)
+        }
     }
 
     enter: Transition {
@@ -164,12 +219,18 @@ Popup {
         border.color: Theme.borderSubtle
     }
 
-    // Dedicated single-press key capture target
+    // Dedicated single-press key capture target + Escape handler for invalid shortcuts
     Item {
         id: keyCaptureTarget
-        focus: root.capturingAction !== ""
+        focus: root.capturingAction !== "" || (root.hasShortcutConflict && !root.anyInputFocused && !conflictExitDialog.opened)
         Keys.onPressed: function(event) {
-            if (root.capturingAction === "") return
+            if (root.capturingAction === "") {
+                if (event.key === Qt.Key_Escape && root.hasShortcutConflict && !conflictExitDialog.opened) {
+                    root.attemptClose(false)
+                    event.accepted = true
+                }
+                return
+            }
             if (event.key === Qt.Key_Escape) {
                 root.capturingAction = ""
                 event.accepted = true
@@ -181,6 +242,87 @@ Popup {
                 root.capturingAction = ""
                 root.applyShortcut(targetKey, seq)
                 event.accepted = true
+            }
+        }
+    }
+
+    // Confirmation dialog when closing Settings with conflicting shortcuts
+    Popup {
+        id: conflictExitDialog
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: 448
+        padding: 24
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        Overlay.modal: Rectangle {
+            color: Theme.bgOverlay
+        }
+
+        enter: Transition {
+            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 160; easing.type: Easing.OutCubic }
+        }
+        exit: Transition {
+            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 110 }
+        }
+
+        background: Rectangle {
+            radius: 20
+            color: Theme.bgPaper
+            border.width: 1
+            border.color: Theme.borderSubtle
+        }
+
+        contentItem: Column {
+            spacing: 16
+
+            Text {
+                text: "Конфликт горячих клавиш"
+                font.family: Theme.fontSerif
+                font.pixelSize: 20
+                font.weight: Font.DemiBold
+                color: Theme.textPrimary
+            }
+
+            Text {
+                width: parent.width
+                text: "Некоторые горячие клавиши пересекаются. Отменить текущие изменения горячих клавиш и выйти из настроек?"
+                font.family: Theme.fontSans
+                font.pixelSize: 13
+                lineHeight: 20
+                lineHeightMode: Text.FixedHeight
+                color: Theme.textBody
+                wrapMode: Text.WordWrap
+            }
+
+            Item { width: 1; height: 4 }
+
+            Row {
+                anchors.right: parent.right
+                spacing: 10
+
+                ScribbleButton {
+                    variant: "dangerSoft"
+                    text: "Не сохранять"
+                    onClicked: {
+                        conflictExitDialog.close()
+                        root.restoreInitialShortcuts()
+                        root.close()
+                        if (root._pendingOpenExportImport) {
+                            root._pendingOpenExportImport = false
+                            root.openExportImportRequested()
+                        }
+                    }
+                }
+
+                ScribbleButton {
+                    variant: "secondary"
+                    text: "Отмена"
+                    onClicked: {
+                        root._pendingOpenExportImport = false
+                        conflictExitDialog.close()
+                    }
+                }
             }
         }
     }
@@ -209,7 +351,7 @@ Popup {
                 variant: "icon"
                 iconName: "close"
                 iconSize: 15
-                onClicked: root.close()
+                onClicked: root.attemptClose(false)
             }
         }
 
@@ -746,10 +888,7 @@ Popup {
                         variant: "secondary"
                         text: "Экспорт / Импорт"
                         iconName: "download"
-                        onClicked: {
-                            root.close()
-                            root.openExportImportRequested()
-                        }
+                        onClicked: root.attemptClose(true)
                     }
                 }
             }
