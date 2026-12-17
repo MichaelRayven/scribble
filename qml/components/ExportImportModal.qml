@@ -192,7 +192,7 @@ Popup {
                 RowLayout {
                     Layout.fillWidth: true
                     Text {
-                        text: "Пропускать дубликаты записей"
+                        text: "Пропускать дубликаты заметок"
                         font.family: Theme.fontSans
                         font.pixelSize: 12
                         color: Theme.textBody
