@@ -27,6 +27,7 @@ private slots:
     void testExportAndImportRoundTrip();
     void testScribbleSettingsAndRecentEntries();
     void testFormattingStrategies();
+    void testSqliteFts5AndIndexedSearch();
 };
 
 void DiaryTests::testPersistenceAcrossRestart()
@@ -307,6 +308,58 @@ void DiaryTests::testFormattingStrategies()
     imgCtx.extraArg = QStringLiteral("file:///home/user/sunset_park.png");
     r = fm.format(imgCtx);
     QCOMPARE(r.insertion, QStringLiteral("\n![sunset_park](/home/user/sunset_park.png)"));
+}
+
+void DiaryTests::testSqliteFts5AndIndexedSearch()
+{
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    const QString dbPath = tempDir.filePath(QStringLiteral("fts5_search.sqlite"));
+
+    DiaryController ctrl;
+    QVERIFY(ctrl.initialize(dbPath));
+
+    const int moodGreatId = ctrl.moodTagsModel()->data(ctrl.moodTagsModel()->index(0, 0), TagListModel::IdRole).toInt();
+    const int tagArchId = ctrl.createTag(QStringLiteral("архитектура"), false, QStringLiteral("#C67B52"), QString());
+    const int tagCoffeeId = ctrl.createTag(QStringLiteral("кофе"), false, QStringLiteral("#7BA889"), QString());
+    QVERIFY(tagArchId > 0);
+    QVERIFY(tagCoffeeId > 0);
+
+    const int e1 = ctrl.createEntry(QStringLiteral("Архитектура Qt 6"),
+                                    QStringLiteral("Разбор индексов SQLite и полнотекстового поиска FTS5"),
+                                    QStringLiteral("2026-12-10"), QStringLiteral("10:00"),
+                                    moodGreatId, {tagArchId}, false);
+    const int e2 = ctrl.createEntry(QStringLiteral("Утренний фильтр-кофе"),
+                                    QStringLiteral("Спокойный план на неделю"),
+                                    QStringLiteral("2026-12-15"), QStringLiteral("09:00"),
+                                    0, {tagCoffeeId}, false);
+    QVERIFY(e1 > 0 && e2 > 0);
+
+    // 1. Cyrillic case-insensitive FTS5 prefix search via SQLite
+    ctrl.setSearchQuery(QStringLiteral("полнотекст"));
+    QCOMPARE(ctrl.entryModel()->rowCount(), 1);
+    QCOMPARE(ctrl.entryModel()->getAt(0).value(QStringLiteral("entryId")).toInt(), e1);
+
+    // 2. #tag search via SQLite
+    ctrl.setSearchQuery(QStringLiteral("#кофе"));
+    QCOMPARE(ctrl.entryModel()->rowCount(), 1);
+    QCOMPARE(ctrl.entryModel()->getAt(0).value(QStringLiteral("entryId")).toInt(), e2);
+
+    // 3. Combined #tag + text (FTS5 + covering index)
+    ctrl.setSearchQuery(QStringLiteral("#архитектура fts5"));
+    QCOMPARE(ctrl.entryModel()->rowCount(), 1);
+    QCOMPARE(ctrl.entryModel()->getAt(0).value(QStringLiteral("entryId")).toInt(), e1);
+
+    ctrl.setSearchQuery(QStringLiteral("#архитектура фильтр"));
+    QCOMPARE(ctrl.entryModel()->rowCount(), 0);
+
+    // 4. Date range + mood filter via idx_entries_user_mood_date
+    ctrl.clearFilters();
+    ctrl.setDateFromFilter(QStringLiteral("2026-12-09"));
+    ctrl.setDateToFilter(QStringLiteral("2026-12-12"));
+    ctrl.setSelectedMoodFilterId(moodGreatId);
+    QCOMPARE(ctrl.entryModel()->rowCount(), 1);
+    QCOMPARE(ctrl.entryModel()->getAt(0).value(QStringLiteral("entryId")).toInt(), e1);
 }
 
 QTEST_MAIN(DiaryTests)

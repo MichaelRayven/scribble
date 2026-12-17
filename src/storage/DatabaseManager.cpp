@@ -156,7 +156,33 @@ bool DatabaseManager::initializeSchema(QString *error)
             )
         )"),
         QStringLiteral("CREATE INDEX IF NOT EXISTS idx_entries_user_date ON entries(user_id, entry_datetime DESC)"),
-        QStringLiteral("CREATE INDEX IF NOT EXISTS idx_tags_user_type ON tags(user_id, type)")
+        QStringLiteral("CREATE INDEX IF NOT EXISTS idx_entries_user_mood_date ON entries(user_id, mood_tag_id, entry_datetime DESC)"),
+        QStringLiteral("CREATE INDEX IF NOT EXISTS idx_entry_tags_tag_entry ON entry_tags(tag_id, entry_id)"),
+        QStringLiteral("CREATE INDEX IF NOT EXISTS idx_tags_user_type ON tags(user_id, type)"),
+        QStringLiteral(R"(
+            CREATE VIRTUAL TABLE IF NOT EXISTS entries_fts USING fts5(
+                title, content,
+                content='entries',
+                content_rowid='id',
+                tokenize='unicode61'
+            )
+        )"),
+        QStringLiteral(R"(
+            CREATE TRIGGER IF NOT EXISTS entries_ai AFTER INSERT ON entries BEGIN
+                INSERT INTO entries_fts(rowid, title, content) VALUES (new.id, new.title, new.content);
+            END
+        )"),
+        QStringLiteral(R"(
+            CREATE TRIGGER IF NOT EXISTS entries_ad AFTER DELETE ON entries BEGIN
+                INSERT INTO entries_fts(entries_fts, rowid, title, content) VALUES('delete', old.id, old.title, old.content);
+            END
+        )"),
+        QStringLiteral(R"(
+            CREATE TRIGGER IF NOT EXISTS entries_au AFTER UPDATE ON entries BEGIN
+                INSERT INTO entries_fts(entries_fts, rowid, title, content) VALUES('delete', old.id, old.title, old.content);
+                INSERT INTO entries_fts(rowid, title, content) VALUES (new.id, new.title, new.content);
+            END
+        )")
     };
 
     QSqlQuery query(m_db);
@@ -190,6 +216,9 @@ bool DatabaseManager::initializeSchema(QString *error)
     for (const QString &m : migrations) {
         query.exec(m); // Ignore "duplicate column" errors on already-migrated DBs
     }
+
+    // Ensure FTS5 index is populated for any pre-existing entries
+    query.exec(QStringLiteral("INSERT INTO entries_fts(entries_fts) VALUES('rebuild')"));
 
     return true;
 }
@@ -717,6 +746,61 @@ QList<Entry> DatabaseManager::listEntries(int userId) const
         }
         entry.setTags(loadTagsForEntry(entryId));
         result.append(entry);
+    }
+    return result;
+}
+
+QList<Entry> DatabaseManager::searchEntries(int userId, const SqlSearchClause &clause) const
+{
+    QList<Entry> result;
+    if (!isOpen() || userId <= 0) {
+        return result;
+    }
+
+    QHash<int, Tag> moodById;
+    for (const Tag &t : listTags(userId, TagType::Mood)) {
+        moodById.insert(t.id(), t);
+    }
+
+    QString sql = QStringLiteral(R"(
+        SELECT DISTINCT e.id, e.user_id, e.title, e.content, e.entry_datetime, e.updated_at, e.mood_tag_id, e.is_favorite
+        FROM entries e
+    )");
+    if (!clause.joinSql.trimmed().isEmpty()) {
+        sql += QLatin1Char(' ') + clause.joinSql + QLatin1Char('\n');
+    }
+    sql += QStringLiteral(" WHERE e.user_id = :user_id ");
+    if (!clause.whereSql.trimmed().isEmpty()) {
+        sql += QStringLiteral(" AND (") + clause.whereSql + QStringLiteral(") ");
+    }
+    sql += QStringLiteral(" ORDER BY e.entry_datetime DESC, e.id DESC ");
+
+    QSqlQuery query(m_db);
+    query.prepare(sql);
+    query.bindValue(QStringLiteral(":user_id"), userId);
+    for (auto it = clause.bindings.cbegin(); it != clause.bindings.cend(); ++it) {
+        query.bindValue(it.key(), it.value());
+    }
+
+    if (!query.exec()) {
+        return result;
+    }
+
+    while (query.next()) {
+        const int moodId = query.value(6).isNull() ? 0 : query.value(6).toInt();
+        Entry e(query.value(0).toInt(),
+                query.value(1).toInt(),
+                query.value(2).toString(),
+                query.value(3).toString(),
+                fromIsoDateTime(query.value(4).toString()),
+                moodId,
+                query.value(7).toInt() != 0,
+                fromIsoDateTime(query.value(5).toString()));
+        if (moodId > 0 && moodById.contains(moodId)) {
+            e.setMoodTag(moodById.value(moodId));
+        }
+        e.setTags(loadTagsForEntry(e.id()));
+        result.append(e);
     }
     return result;
 }

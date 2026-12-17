@@ -13,6 +13,7 @@ public:
     QString displayName() const override { return QStringLiteral("Везде"); }
     QString placeholder() const override { return QStringLiteral("Поиск по тексту, тегам или дате..."); }
     bool matches(const Entry &entry, const SearchCriteria &criteria) const override;
+    SqlSearchClause buildSql(const SearchCriteria &criteria) const override;
 
 private:
     KeywordSearchStrategy m_keywordStrategy;

@@ -185,7 +185,13 @@ void DiaryController::applySearchAndFilters()
         }
     }
 
-    const QList<Entry> filtered = m_searchManager.search(m_allEntries, m_criteria);
+    if (m_author.id() <= 0) {
+        m_entryModel.setEntries({});
+        return;
+    }
+
+    const SqlSearchClause sqlClause = m_searchManager.buildSql(m_criteria);
+    const QList<Entry> filtered = m_db.searchEntries(m_author.id(), sqlClause);
     m_entryModel.setEntries(filtered);
 }
 

@@ -23,6 +23,7 @@ public:
     QString activeStrategyPlaceholder() const;
 
     QList<Entry> search(const QList<Entry> &entries, const SearchCriteria &criteria) const;
+    SqlSearchClause buildSql(const SearchCriteria &criteria) const;
 
     static std::unique_ptr<ISearchStrategy> createStrategy(const QString &strategyId);
 

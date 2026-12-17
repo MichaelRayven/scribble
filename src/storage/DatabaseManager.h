@@ -4,6 +4,7 @@
 #include "domain/Tag.h"
 #include "domain/User.h"
 #include "domain/UserSettings.h"
+#include "patterns/strategy/ISearchStrategy.h"
 
 #include <QList>
 #include <QSqlDatabase>
@@ -44,6 +45,7 @@ public:
 
     // Entries
     QList<Entry> listEntries(int userId) const;
+    QList<Entry> searchEntries(int userId, const SqlSearchClause &clause) const;
     std::optional<Entry> findEntryById(int entryId) const;
     int createEntry(const Entry &entry, QString *error = nullptr);
     bool updateEntry(const Entry &entry, QString *error = nullptr);

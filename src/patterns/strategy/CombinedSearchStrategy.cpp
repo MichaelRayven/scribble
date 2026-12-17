@@ -62,4 +62,55 @@ bool CombinedSearchStrategy::matches(const Entry &entry, const SearchCriteria &c
            || m_dateStrategy.matches(entry, queryOnly);
 }
 
+SqlSearchClause CombinedSearchStrategy::buildSql(const SearchCriteria &criteria) const
+{
+    SqlSearchClause clause;
+    const QString q = criteria.query.trimmed();
+    if (q.isEmpty()) {
+        return clause;
+    }
+
+    const QStringList tokens = q.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
+    QStringList tagTokens;
+    QStringList textTokens;
+    for (const QString &tok : tokens) {
+        if (tok.startsWith(QLatin1Char('#'))) {
+            if (tok.size() > 1) {
+                tagTokens.append(tok);
+            }
+        } else {
+            textTokens.append(tok);
+        }
+    }
+
+    QStringList joins;
+    QStringList wheres;
+
+    if (!tagTokens.isEmpty()) {
+        SearchCriteria tagCrit;
+        tagCrit.query = tagTokens.join(QLatin1Char(' '));
+        const SqlSearchClause tc = m_tagStrategy.buildSql(tagCrit);
+        if (!tc.joinSql.isEmpty()) joins.append(tc.joinSql);
+        if (!tc.whereSql.isEmpty()) wheres.append(QStringLiteral("(") + tc.whereSql + QStringLiteral(")"));
+        for (auto it = tc.bindings.cbegin(); it != tc.bindings.cend(); ++it) {
+            clause.bindings.insert(it.key(), it.value());
+        }
+    }
+
+    if (!textTokens.isEmpty()) {
+        SearchCriteria textCrit;
+        textCrit.query = textTokens.join(QLatin1Char(' '));
+        const SqlSearchClause kc = m_keywordStrategy.buildSql(textCrit);
+        if (!kc.joinSql.isEmpty()) joins.append(kc.joinSql);
+        if (!kc.whereSql.isEmpty()) wheres.append(QStringLiteral("(") + kc.whereSql + QStringLiteral(")"));
+        for (auto it = kc.bindings.cbegin(); it != kc.bindings.cend(); ++it) {
+            clause.bindings.insert(it.key(), it.value());
+        }
+    }
+
+    clause.joinSql = joins.join(QLatin1Char(' '));
+    clause.whereSql = wheres.join(QStringLiteral(" AND "));
+    return clause;
+}
+
 } // namespace diary
