@@ -16,6 +16,7 @@
 #include <QObject>
 #include <QQuickTextDocument>
 #include <QString>
+#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -274,8 +275,11 @@ signals:
     void entrySaved(int entryId);
     void shortcutsSuspendedChanged();
     void shortcutTriggered(const QString &actionKey);
+    void reminderTriggered(const QString &title, const QString &message);
 
 private:
+    void checkReminder();
+    void sendDesktopNotification(const QString &title, const QString &body) const;
     void loadData();
     void applySearchAndFilters();
     void updateSelectedDayEntries();
@@ -319,6 +323,10 @@ private:
     int m_currentStreakDays = 0;
     int m_longestStreakDays = 0;
     bool m_shortcutsSuspended = false;
+
+    QTimer m_reminderTimer;
+    QDate m_lastReminderDate;
+    QString m_lastReminderTime;
 };
 
 } // namespace diary

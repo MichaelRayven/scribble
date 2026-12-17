@@ -15,6 +15,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMap>
+#include <QProcess>
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QSet>
@@ -69,6 +70,8 @@ QString monthPrepositionalRu(int month)
 DiaryController::DiaryController(QObject *parent)
     : QObject(parent)
 {
+    m_reminderTimer.setInterval(10000); // Check every 10 seconds
+    connect(&m_reminderTimer, &QTimer::timeout, this, &DiaryController::checkReminder);
 }
 
 bool DiaryController::initialize(const QString &dbPath)
@@ -99,6 +102,7 @@ bool DiaryController::initialize(const QString &dbPath)
     m_calendarModel.goToToday();
 
     loadData();
+    m_reminderTimer.start();
     emit authorChanged();
     emit settingsChanged();
     emit filtersChanged();
@@ -419,6 +423,9 @@ void DiaryController::setReminderEnabled(bool enabled)
     m_author.settings().reminderEnabled = enabled;
     persistSettings();
     emit settingsChanged();
+    if (enabled) {
+        checkReminder();
+    }
 }
 
 void DiaryController::setReminderTime(const QString &time)
@@ -429,8 +436,53 @@ void DiaryController::setReminderTime(const QString &time)
         return;
     }
     m_author.settings().reminderTime = cleaned;
+    m_lastReminderTime.clear(); // Allow firing at the newly chosen time today
     persistSettings();
     emit settingsChanged();
+    checkReminder();
+}
+
+void DiaryController::checkReminder()
+{
+    const auto &s = m_author.settings();
+    if (!s.reminderEnabled || s.reminderTime.trimmed().isEmpty()) {
+        return;
+    }
+
+    const QDate today = QDate::currentDate();
+    const QString nowHm = QTime::currentTime().toString(QStringLiteral("HH:mm"));
+    if (nowHm != s.reminderTime.trimmed()) {
+        return;
+    }
+    if (m_lastReminderDate == today && m_lastReminderTime == nowHm) {
+        return;
+    }
+
+    m_lastReminderDate = today;
+    m_lastReminderTime = nowHm;
+
+    const QString title = QStringLiteral("Scribble — Напоминание");
+    const QString companion = s.companionName.trimmed().isEmpty() ? QStringLiteral("Морти") : s.companionName.trimmed();
+    const QString body = s.companionEnabled
+                             ? QStringLiteral("%1 ждёт вашу сегодняшнюю заметку в дневнике").arg(companion)
+                             : QStringLiteral("Время записать пару строк о сегодняшнем дне");
+
+    sendDesktopNotification(title, body);
+    emit reminderTriggered(title, body);
+}
+
+void DiaryController::sendDesktopNotification(const QString &title, const QString &body) const
+{
+#ifdef Q_OS_LINUX
+    QProcess::startDetached(
+        QStringLiteral("notify-send"),
+        {QStringLiteral("-a"), QStringLiteral("Scribble"),
+         QStringLiteral("-i"), QStringLiteral("scribble"),
+         title, body});
+#else
+    Q_UNUSED(title)
+    Q_UNUSED(body)
+#endif
 }
 
 void DiaryController::setShortcutNewNote(const QString &seq)

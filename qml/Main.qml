@@ -65,6 +65,12 @@ ApplicationWindow {
         function onEntryDeleted(title) {
             undoToast.trigger("Запись «" + title + "» удалена")
         }
+        function onNotification(message, isError) {
+            notifToast.show(message, isError, false)
+        }
+        function onReminderTriggered(title, message) {
+            notifToast.show(message, false, true)
+        }
         function onShortcutTriggered(action) {
             if (action === "newNote") win.navigateTo("editor")
             else if (action === "search") win.navigateTo("search")
@@ -165,6 +171,80 @@ ApplicationWindow {
 
                 onToggleSidebarRequested: win.sidebarOpen = !win.sidebarOpen
                 onOpenEntryRequested: function(entryId) { win.openEntryById(entryId) }
+            }
+        }
+    }
+
+    // --- Global Notification & Reminder Banner ---
+    Rectangle {
+        id: notifToast
+        property bool shown: false
+        property bool isError: false
+        property bool isReminder: false
+        property string message: ""
+
+        function show(msg, err, reminder) {
+            message = msg
+            isError = !!err
+            isReminder = !!reminder
+            shown = true
+            notifTimer.interval = reminder ? 10000 : 3200
+            notifTimer.restart()
+        }
+
+        Timer {
+            id: notifTimer
+            interval: 3200
+            onTriggered: notifToast.shown = false
+        }
+
+        visible: opacity > 0.01
+        opacity: shown ? 1.0 : 0.0
+        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: 16
+        z: 950
+        height: 40
+        width: Math.min(notifRow.implicitWidth + 28, 520)
+        radius: 12
+        color: isError ? Theme.dangerBg : (isReminder ? Theme.accentWarmSoft : Theme.statusSuccessBg)
+        border.width: 1
+        border.color: isError ? Theme.dangerSoft : (isReminder ? Theme.accentWarm : Theme.borderSubtle)
+
+        Row {
+            id: notifRow
+            anchors.centerIn: parent
+            spacing: 10
+
+            SvgIcon {
+                name: notifToast.isError ? "info" : (notifToast.isReminder ? "diary" : "check")
+                size: 14
+                color: notifToast.isError ? Theme.dangerText : (notifToast.isReminder ? Theme.accentWarm : Theme.statusSuccessText)
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            Text {
+                text: notifToast.message
+                font.family: Theme.fontSans
+                font.pixelSize: 12
+                font.weight: Font.Medium
+                color: notifToast.isError ? Theme.dangerText : (notifToast.isReminder ? Theme.textPrimary : Theme.statusSuccessText)
+                elide: Text.ElideRight
+                width: Math.min(implicitWidth, 340)
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            ScribbleButton {
+                visible: notifToast.isReminder
+                variant: "primaryCompact"
+                text: "Написать"
+                anchors.verticalCenter: parent.verticalCenter
+                onClicked: {
+                    notifToast.shown = false
+                    win.navigateTo("editor")
+                }
             }
         }
     }
