@@ -12,6 +12,7 @@ Item {
     signal toggleSidebarRequested()
     signal openEntryRequested(int entryId)
     signal openFileInfoRequested(var info)
+    signal deleteEntryRequested(int entryId)
 
     function clearAllFilters() {
         searchField.text = ""
@@ -143,6 +144,7 @@ Item {
                                 font.pixelSize: 13
                                 color: Theme.textPrimary
                                 selectionColor: Theme.accentWarmSoft
+                                selectedTextColor: Theme.textPrimary
                                 text: diaryController.searchQuery
                                 onTextChanged: diaryController.searchQuery = text
 
@@ -374,7 +376,7 @@ Item {
                                 })
                             }
                         }
-                        onDeleteRequested: function(id) { diaryController.deleteEntry(id) }
+                        onDeleteRequested: function(id) { root.deleteEntryRequested(id) }
                     }
 
                     // Empty state

@@ -12,6 +12,7 @@ bool UserSettings::operator==(const UserSettings &other) const
            && confirmDelete == other.confirmDelete
            && defaultSearchStrategy == other.defaultSearchStrategy
            && companionEnabled == other.companionEnabled
+           && sidebarOpen == other.sidebarOpen
            && companionName == other.companionName
            && reminderEnabled == other.reminderEnabled
            && reminderTime == other.reminderTime

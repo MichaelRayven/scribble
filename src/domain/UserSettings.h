@@ -13,6 +13,7 @@ struct UserSettings {
 
     // Scribble v4 Zen settings
     bool companionEnabled = true;
+    bool sidebarOpen = true;
     QString companionName = QStringLiteral("Морти");
     bool reminderEnabled = false;
     QString reminderTime = QStringLiteral("22:00");

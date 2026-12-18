@@ -42,6 +42,8 @@ void DiaryTests::testPersistenceAcrossRestart()
         ctrl.setAuthorName(QStringLiteral("Алиса"));
         ctrl.setTheme(QStringLiteral("sepia"));
         ctrl.setFontScale(1.15);
+        QCOMPARE(ctrl.sidebarOpen(), true);
+        ctrl.setSidebarOpen(false);
 
         const int e1 = ctrl.createEntry(QStringLiteral("Первая запись"),
                                         QStringLiteral("Личный текст заметки"),
@@ -60,6 +62,7 @@ void DiaryTests::testPersistenceAcrossRestart()
         QCOMPARE(restarted.entryModel()->rowCount(), 1);
         QCOMPARE(restarted.theme(), QStringLiteral("sepia"));
         QVERIFY(qFuzzyCompare(restarted.fontScale(), 1.15));
+        QCOMPARE(restarted.sidebarOpen(), false);
     }
 }
 

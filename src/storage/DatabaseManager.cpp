@@ -122,7 +122,8 @@ bool DatabaseManager::initializeSchema(QString *error)
                 shortcut_heading TEXT NOT NULL DEFAULT 'Ctrl+H',
                 shortcut_list TEXT NOT NULL DEFAULT 'Ctrl+Shift+L',
                 shortcut_link TEXT NOT NULL DEFAULT 'Ctrl+K',
-                shortcut_image TEXT NOT NULL DEFAULT 'Ctrl+Shift+I'
+                shortcut_image TEXT NOT NULL DEFAULT 'Ctrl+Shift+I',
+                sidebar_open INTEGER NOT NULL DEFAULT 1
             )
         )"),
         QStringLiteral(R"(
@@ -211,7 +212,8 @@ bool DatabaseManager::initializeSchema(QString *error)
         QStringLiteral("ALTER TABLE user_settings ADD COLUMN shortcut_heading TEXT NOT NULL DEFAULT 'Ctrl+H'"),
         QStringLiteral("ALTER TABLE user_settings ADD COLUMN shortcut_list TEXT NOT NULL DEFAULT 'Ctrl+Shift+L'"),
         QStringLiteral("ALTER TABLE user_settings ADD COLUMN shortcut_link TEXT NOT NULL DEFAULT 'Ctrl+K'"),
-        QStringLiteral("ALTER TABLE user_settings ADD COLUMN shortcut_image TEXT NOT NULL DEFAULT 'Ctrl+Shift+I'")
+        QStringLiteral("ALTER TABLE user_settings ADD COLUMN shortcut_image TEXT NOT NULL DEFAULT 'Ctrl+Shift+I'"),
+        QStringLiteral("ALTER TABLE user_settings ADD COLUMN sidebar_open INTEGER NOT NULL DEFAULT 1")
     };
     for (const QString &m : migrations) {
         query.exec(m); // Ignore "duplicate column" errors on already-migrated DBs
@@ -314,7 +316,7 @@ UserSettings DatabaseManager::loadUserSettings(int userId) const
                shortcut_new_note, shortcut_search, shortcut_activity,
                shortcut_save, shortcut_toggle_sidebar,
                shortcut_bold, shortcut_italic, shortcut_heading,
-               shortcut_list, shortcut_link, shortcut_image
+               shortcut_list, shortcut_link, shortcut_image, sidebar_open
         FROM user_settings
         WHERE user_id = :user_id
     )"));
@@ -352,6 +354,7 @@ UserSettings DatabaseManager::loadUserSettings(int userId) const
             settings.shortcutLink = query.value(17).toString();
         if (!query.value(18).toString().trimmed().isEmpty())
             settings.shortcutImage = query.value(18).toString();
+        settings.sidebarOpen = query.value(19).toInt() != 0;
     }
     return settings;
 }
@@ -370,13 +373,13 @@ bool DatabaseManager::saveUserSettings(const UserSettings &settings, QString *er
             shortcut_new_note, shortcut_search, shortcut_activity,
             shortcut_save, shortcut_toggle_sidebar,
             shortcut_bold, shortcut_italic, shortcut_heading,
-            shortcut_list, shortcut_link, shortcut_image
+            shortcut_list, shortcut_link, shortcut_image, sidebar_open
         )
         VALUES (
             :user_id, :theme, :font_scale, :confirm_delete, :strategy,
             :companion_enabled, :companion_name, :reminder_enabled, :reminder_time,
             :sc_new_note, :sc_search, :sc_activity, :sc_save, :sc_toggle_sidebar,
-            :sc_bold, :sc_italic, :sc_heading, :sc_list, :sc_link, :sc_image
+            :sc_bold, :sc_italic, :sc_heading, :sc_list, :sc_link, :sc_image, :sidebar_open
         )
         ON CONFLICT(user_id) DO UPDATE SET
             theme = excluded.theme,
@@ -397,7 +400,8 @@ bool DatabaseManager::saveUserSettings(const UserSettings &settings, QString *er
             shortcut_heading = excluded.shortcut_heading,
             shortcut_list = excluded.shortcut_list,
             shortcut_link = excluded.shortcut_link,
-            shortcut_image = excluded.shortcut_image
+            shortcut_image = excluded.shortcut_image,
+            sidebar_open = excluded.sidebar_open
     )"));
     query.bindValue(QStringLiteral(":user_id"), settings.userId);
     query.bindValue(QStringLiteral(":theme"), settings.theme);
@@ -419,6 +423,7 @@ bool DatabaseManager::saveUserSettings(const UserSettings &settings, QString *er
     query.bindValue(QStringLiteral(":sc_list"), nonNull(settings.shortcutList));
     query.bindValue(QStringLiteral(":sc_link"), nonNull(settings.shortcutLink));
     query.bindValue(QStringLiteral(":sc_image"), nonNull(settings.shortcutImage));
+    query.bindValue(QStringLiteral(":sidebar_open"), settings.sidebarOpen ? 1 : 0);
 
     if (!query.exec()) {
         if (error) {

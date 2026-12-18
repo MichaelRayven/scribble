@@ -409,6 +409,16 @@ void DiaryController::setCompanionEnabled(bool enabled)
     emit settingsChanged();
 }
 
+void DiaryController::setSidebarOpen(bool open)
+{
+    if (m_author.settings().sidebarOpen == open) {
+        return;
+    }
+    m_author.settings().sidebarOpen = open;
+    persistSettings();
+    emit settingsChanged();
+}
+
 void DiaryController::setCompanionName(const QString &name)
 {
     const QString cleaned = name.trimmed().isEmpty() ? QStringLiteral("Морти") : name.trimmed();

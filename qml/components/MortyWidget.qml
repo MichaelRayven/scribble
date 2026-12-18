@@ -14,10 +14,10 @@ Rectangle {
     }
 
     readonly property string statusText: {
-        if (streakDays <= 0) return "Дремлет"
-        if (streakDays <= 3) return "Внимательный"
-        if (streakDays <= 9) return "Радостный"
-        return "Вдохновлённый"
+        if (streakDays <= 0) return "Спит"
+        if (streakDays <= 3) return "Наблюдает"
+        if (streakDays <= 9) return "Мурлычет"
+        return "Сияет"
     }
 
     implicitHeight: 68

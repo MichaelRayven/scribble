@@ -13,8 +13,8 @@ ApplicationWindow {
     title: "Scribble — Личный дневник"
     color: Theme.bgPaper
 
-    // Sidebar open by default on launch so navigation is immediately discoverable
-    property bool sidebarOpen: true
+    // Persisted in SQLite user_settings; open by default on fresh database
+    readonly property bool sidebarOpen: diaryController.sidebarOpen
     property string activeScreen: "editor" // "editor", "search", "activity"
     property var pendingAction: null
 
@@ -60,6 +60,17 @@ ApplicationWindow {
         fileInfoModal.open()
     }
 
+    function confirmDeleteEntry(entryId, fromEditor) {
+        if (entryId <= 0) return
+        var data = diaryController.getEntryById(entryId)
+        deleteConfirmModal.targetEntryId = entryId
+        deleteConfirmModal.targetEntryTitle = (data && data.title && data.title.trim() !== "")
+                                              ? data.title.trim()
+                                              : "Без названия"
+        deleteConfirmModal.deleteFromEditor = !!fromEditor
+        deleteConfirmModal.open()
+    }
+
     Connections {
         target: diaryController
         function onEntryDeleted(title) {
@@ -76,7 +87,7 @@ ApplicationWindow {
             else if (action === "search") win.navigateTo("search")
             else if (action === "activity") win.navigateTo("activity")
             else if (action === "save" && win.activeScreen === "editor") editorScreen.saveCurrentNote()
-            else if (action === "toggleSidebar") win.sidebarOpen = !win.sidebarOpen
+            else if (action === "toggleSidebar") diaryController.sidebarOpen = !diaryController.sidebarOpen
             else if (action === "undoToast" && undoToast.shown) {
                 undoToast.dismiss()
                 diaryController.undo()
@@ -118,7 +129,7 @@ ApplicationWindow {
                 height: parent.height
                 activeScreen: win.activeScreen
                 activeEntryId: editorScreen.currentEntryId
-                onCollapseRequested: win.sidebarOpen = false
+                onCollapseRequested: diaryController.sidebarOpen = false
                 onNavigateRequested: function(screen) { win.navigateTo(screen) }
                 onOpenEntryRequested: function(entryId) { win.openEntryById(entryId) }
                 onSettingsRequested: settingsModal.open()
@@ -139,12 +150,10 @@ ApplicationWindow {
                 opacity: win.activeScreen === "editor" ? 1.0 : 0.0
                 Behavior on opacity { NumberAnimation { duration: Theme.animDuration; easing.type: Easing.OutCubic } }
 
-                onToggleSidebarRequested: win.sidebarOpen = !win.sidebarOpen
+                onToggleSidebarRequested: diaryController.sidebarOpen = !diaryController.sidebarOpen
                 onOpenFileInfoRequested: function(info) { win.showFileInfo(info) }
                 onEntryDeletedFromEditor: function(entryId) {
-                    if (diaryController.deleteEntry(entryId)) {
-                        editorScreen.startNewNote("")
-                    }
+                    win.confirmDeleteEntry(entryId, true)
                 }
             }
 
@@ -156,9 +165,10 @@ ApplicationWindow {
                 opacity: win.activeScreen === "search" ? 1.0 : 0.0
                 Behavior on opacity { NumberAnimation { duration: Theme.animDuration; easing.type: Easing.OutCubic } }
 
-                onToggleSidebarRequested: win.sidebarOpen = !win.sidebarOpen
+                onToggleSidebarRequested: diaryController.sidebarOpen = !diaryController.sidebarOpen
                 onOpenEntryRequested: function(entryId) { win.openEntryById(entryId) }
                 onOpenFileInfoRequested: function(info) { win.showFileInfo(info) }
+                onDeleteEntryRequested: function(entryId) { win.confirmDeleteEntry(entryId, false) }
             }
 
             ActivityScreen {
@@ -169,7 +179,7 @@ ApplicationWindow {
                 opacity: win.activeScreen === "activity" ? 1.0 : 0.0
                 Behavior on opacity { NumberAnimation { duration: Theme.animDuration; easing.type: Easing.OutCubic } }
 
-                onToggleSidebarRequested: win.sidebarOpen = !win.sidebarOpen
+                onToggleSidebarRequested: diaryController.sidebarOpen = !diaryController.sidebarOpen
                 onOpenEntryRequested: function(entryId) { win.openEntryById(entryId) }
             }
         }
@@ -292,5 +302,87 @@ ApplicationWindow {
 
     ExportImportModal {
         id: exportImportModal
+    }
+
+    Popup {
+        id: deleteConfirmModal
+        property int targetEntryId: 0
+        property string targetEntryTitle: ""
+        property bool deleteFromEditor: false
+
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: 440
+        padding: 24
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        Overlay.modal: Rectangle {
+            color: Theme.bgOverlay
+        }
+
+        enter: Transition {
+            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
+        }
+        exit: Transition {
+            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 120 }
+        }
+
+        background: Rectangle {
+            radius: 20
+            color: Theme.bgPaper
+            border.width: 1
+            border.color: Theme.borderSubtle
+        }
+
+        contentItem: Column {
+            spacing: 16
+
+            Text {
+                text: "Удалить заметку?"
+                font.family: Theme.fontSerif
+                font.pixelSize: 20
+                font.weight: Font.DemiBold
+                color: Theme.textPrimary
+            }
+
+            Text {
+                width: parent.width
+                text: "Заметка «" + deleteConfirmModal.targetEntryTitle + "» будет удалена."
+                font.family: Theme.fontSans
+                font.pixelSize: 13
+                lineHeight: 20
+                lineHeightMode: Text.FixedHeight
+                color: Theme.textBody
+                wrapMode: Text.WordWrap
+            }
+
+            Item { width: 1; height: 4 }
+
+            Row {
+                anchors.right: parent.right
+                spacing: 10
+
+                ScribbleButton {
+                    variant: "secondary"
+                    text: "Отмена"
+                    onClicked: deleteConfirmModal.close()
+                }
+
+                ScribbleButton {
+                    variant: "dangerSoft"
+                    text: "Удалить"
+                    onClicked: {
+                        var idToDelete = deleteConfirmModal.targetEntryId
+                        var fromEd = deleteConfirmModal.deleteFromEditor
+                        deleteConfirmModal.close()
+                        if (diaryController.deleteEntry(idToDelete)) {
+                            if (fromEd || editorScreen.currentEntryId === idToDelete) {
+                                editorScreen.startNewNote("")
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

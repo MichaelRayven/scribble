@@ -43,6 +43,7 @@ class DiaryController : public QObject {
     Q_PROPERTY(double fontScale READ fontScale WRITE setFontScale NOTIFY settingsChanged)
     Q_PROPERTY(bool confirmDelete READ confirmDelete WRITE setConfirmDelete NOTIFY settingsChanged)
     Q_PROPERTY(bool companionEnabled READ companionEnabled WRITE setCompanionEnabled NOTIFY settingsChanged)
+    Q_PROPERTY(bool sidebarOpen READ sidebarOpen WRITE setSidebarOpen NOTIFY settingsChanged)
     Q_PROPERTY(QString companionName READ companionName WRITE setCompanionName NOTIFY settingsChanged)
     Q_PROPERTY(bool reminderEnabled READ reminderEnabled WRITE setReminderEnabled NOTIFY settingsChanged)
     Q_PROPERTY(QString reminderTime READ reminderTime WRITE setReminderTime NOTIFY settingsChanged)
@@ -118,6 +119,8 @@ public:
     void setConfirmDelete(bool confirm);
     bool companionEnabled() const { return m_author.settings().companionEnabled; }
     void setCompanionEnabled(bool enabled);
+    bool sidebarOpen() const { return m_author.settings().sidebarOpen; }
+    void setSidebarOpen(bool open);
     QString companionName() const { return m_author.settings().companionName; }
     void setCompanionName(const QString &name);
     bool reminderEnabled() const { return m_author.settings().reminderEnabled; }

@@ -239,29 +239,29 @@ Item {
                 color: Theme.textMuted
             }
 
-            // Unsaved badge
+            // Save status badge ("Не сохранено" / "Сохранено")
             Rectangle {
-                visible: root.isDirty
+                visible: root.isDirty || root.currentEntryId > 0
                 implicitHeight: 22
-                implicitWidth: unsavedRow.implicitWidth + 14
+                implicitWidth: saveStatusRow.implicitWidth + 14
                 radius: 11
-                color: Theme.accentWarmSoft
+                color: root.isDirty ? Theme.accentWarmSoft : Theme.statusSuccessBg
 
                 Row {
-                    id: unsavedRow
+                    id: saveStatusRow
                     anchors.centerIn: parent
                     spacing: 5
                     Rectangle {
                         width: 6; height: 6; radius: 3
-                        color: Theme.accentWarm
+                        color: root.isDirty ? Theme.accentWarm : Theme.statusSuccessText
                         anchors.verticalCenter: parent.verticalCenter
                     }
                     Text {
-                        text: "Не сохранено"
+                        text: root.isDirty ? "Не сохранено" : "Сохранено"
                         font.family: Theme.fontSans
                         font.pixelSize: 11
                         font.weight: Font.Medium
-                        color: Theme.accentWarm
+                        color: root.isDirty ? Theme.accentWarm : Theme.statusSuccessText
                         anchors.verticalCenter: parent.verticalCenter
                     }
                 }
@@ -397,6 +397,7 @@ Item {
                     id: saveBtn
                     variant: "primary"
                     text: "Сохранить"
+                    enabled: root.isDirty
                     onClicked: root.saveCurrentNote()
                 }
 
@@ -404,7 +405,7 @@ Item {
                     text: "Сохранить"
                     shortcutText: Theme.formatShortcut(diaryController.shortcutSave)
                     arrowSide: "top"
-                    shown: saveBtn.hovered
+                    shown: saveBtn.hovered && saveBtn.enabled
                     anchors.horizontalCenter: saveBtn.horizontalCenter
                     anchors.top: saveBtn.bottom
                     anchors.topMargin: 6
