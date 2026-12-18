@@ -13,8 +13,8 @@ ApplicationWindow {
     title: "Scribble — Личный дневник"
     color: Theme.bgPaper
 
-    // Spec: Sidebar collapsed by default on launch; main screen is clean "Новая заметка"
-    property bool sidebarOpen: false
+    // Sidebar open by default on launch so navigation is immediately discoverable
+    property bool sidebarOpen: true
     property string activeScreen: "editor" // "editor", "search", "activity"
     property var pendingAction: null
 

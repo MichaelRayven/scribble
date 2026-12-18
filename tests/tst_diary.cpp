@@ -322,8 +322,10 @@ void DiaryTests::testSqliteFts5AndIndexedSearch()
     const int moodGreatId = ctrl.moodTagsModel()->data(ctrl.moodTagsModel()->index(0, 0), TagListModel::IdRole).toInt();
     const int tagArchId = ctrl.createTag(QStringLiteral("архитектура"), false, QStringLiteral("#C67B52"), QString());
     const int tagCoffeeId = ctrl.createTag(QStringLiteral("кофе"), false, QStringLiteral("#7BA889"), QString());
+    const int tagStudyId = ctrl.createTag(QStringLiteral("проект"), false, QStringLiteral("#7B96A8"), QString());
     QVERIFY(tagArchId > 0);
     QVERIFY(tagCoffeeId > 0);
+    QVERIFY(tagStudyId > 0);
 
     const int e1 = ctrl.createEntry(QStringLiteral("Архитектура Qt 6"),
                                     QStringLiteral("Разбор индексов SQLite и полнотекстового поиска FTS5"),
@@ -332,13 +334,22 @@ void DiaryTests::testSqliteFts5AndIndexedSearch()
     const int e2 = ctrl.createEntry(QStringLiteral("Утренний фильтр-кофе"),
                                     QStringLiteral("Спокойный план на неделю"),
                                     QStringLiteral("2026-12-15"), QStringLiteral("09:00"),
-                                    0, {tagCoffeeId}, false);
+                                    0, {tagCoffeeId, tagStudyId}, false);
     QVERIFY(e1 > 0 && e2 > 0);
 
     // 1. Cyrillic case-insensitive FTS5 prefix search via SQLite
     ctrl.setSearchQuery(QStringLiteral("полнотекст"));
     QCOMPARE(ctrl.entryModel()->rowCount(), 1);
     QCOMPARE(ctrl.entryModel()->getAt(0).value(QStringLiteral("entryId")).toInt(), e1);
+
+    // 1b. Plain query without '#' also matches tag names (even if absent from title/body)
+    ctrl.setSearchQuery(QStringLiteral("проект"));
+    QCOMPARE(ctrl.entryModel()->rowCount(), 1);
+    QCOMPARE(ctrl.entryModel()->getAt(0).value(QStringLiteral("entryId")).toInt(), e2);
+
+    ctrl.setSearchQuery(QStringLiteral("Проек"));
+    QCOMPARE(ctrl.entryModel()->rowCount(), 1);
+    QCOMPARE(ctrl.entryModel()->getAt(0).value(QStringLiteral("entryId")).toInt(), e2);
 
     // 2. #tag search via SQLite
     ctrl.setSearchQuery(QStringLiteral("#кофе"));

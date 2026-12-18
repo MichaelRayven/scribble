@@ -44,11 +44,27 @@ Rectangle {
                 Layout.fillWidth: true
             }
 
-            ScribbleButton {
-                variant: "icon"
-                iconName: "sidebar-toggle"
-                iconSize: 16
-                onClicked: root.collapseRequested()
+            Item {
+                implicitWidth: 32
+                implicitHeight: 32
+
+                ScribbleButton {
+                    id: collapseSidebarBtn
+                    variant: "icon"
+                    iconName: "sidebar-toggle"
+                    iconSize: 16
+                    onClicked: root.collapseRequested()
+                }
+
+                ScribbleTooltip {
+                    text: "Свернуть панель"
+                    shortcutText: Theme.formatShortcut(diaryController.shortcutToggleSidebar)
+                    arrowSide: "top"
+                    shown: collapseSidebarBtn.hovered
+                    anchors.right: collapseSidebarBtn.right
+                    anchors.top: collapseSidebarBtn.bottom
+                    anchors.topMargin: 6
+                }
             }
         }
 

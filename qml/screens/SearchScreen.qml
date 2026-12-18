@@ -148,7 +148,7 @@ Item {
 
                                 Text {
                                     visible: searchField.text === ""
-                                    text: "Поиск по тексту или #тегу..."
+                                    text: "Поиск по тексту или тегу..."
                                     font.family: Theme.fontSans
                                     font.pixelSize: 12
                                     color: Theme.textMuted

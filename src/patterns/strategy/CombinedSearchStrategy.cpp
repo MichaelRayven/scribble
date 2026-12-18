@@ -86,7 +86,8 @@ SqlSearchClause CombinedSearchStrategy::buildSql(const SearchCriteria &criteria)
     QStringList joins;
     QStringList wheres;
 
-    if (!tagTokens.isEmpty()) {
+    if (!tagTokens.isEmpty() && !textTokens.isEmpty()) {
+        // Explicit #tag AND plain text words
         SearchCriteria tagCrit;
         tagCrit.query = tagTokens.join(QLatin1Char(' '));
         const SqlSearchClause tc = m_tagStrategy.buildSql(tagCrit);
@@ -95,9 +96,7 @@ SqlSearchClause CombinedSearchStrategy::buildSql(const SearchCriteria &criteria)
         for (auto it = tc.bindings.cbegin(); it != tc.bindings.cend(); ++it) {
             clause.bindings.insert(it.key(), it.value());
         }
-    }
 
-    if (!textTokens.isEmpty()) {
         SearchCriteria textCrit;
         textCrit.query = textTokens.join(QLatin1Char(' '));
         const SqlSearchClause kc = m_keywordStrategy.buildSql(textCrit);
@@ -105,6 +104,39 @@ SqlSearchClause CombinedSearchStrategy::buildSql(const SearchCriteria &criteria)
         if (!kc.whereSql.isEmpty()) wheres.append(QStringLiteral("(") + kc.whereSql + QStringLiteral(")"));
         for (auto it = kc.bindings.cbegin(); it != kc.bindings.cend(); ++it) {
             clause.bindings.insert(it.key(), it.value());
+        }
+    } else if (!tagTokens.isEmpty()) {
+        // Explicit #tag filter only
+        SearchCriteria tagCrit;
+        tagCrit.query = tagTokens.join(QLatin1Char(' '));
+        const SqlSearchClause tc = m_tagStrategy.buildSql(tagCrit);
+        if (!tc.joinSql.isEmpty()) joins.append(tc.joinSql);
+        if (!tc.whereSql.isEmpty()) wheres.append(QStringLiteral("(") + tc.whereSql + QStringLiteral(")"));
+        for (auto it = tc.bindings.cbegin(); it != tc.bindings.cend(); ++it) {
+            clause.bindings.insert(it.key(), it.value());
+        }
+    } else if (!textTokens.isEmpty()) {
+        // Plain query without '#': match full-text (FTS5) OR tag names
+        SearchCriteria textCrit;
+        textCrit.query = textTokens.join(QLatin1Char(' '));
+        const SqlSearchClause kc = m_keywordStrategy.buildSql(textCrit);
+        const SqlSearchClause tc = m_tagStrategy.buildSql(textCrit);
+
+        QStringList orParts;
+        if (!kc.whereSql.isEmpty()) {
+            orParts.append(QStringLiteral("e.id IN (SELECT rowid FROM entries_fts WHERE %1)").arg(kc.whereSql));
+            for (auto it = kc.bindings.cbegin(); it != kc.bindings.cend(); ++it) {
+                clause.bindings.insert(it.key(), it.value());
+            }
+        }
+        if (!tc.whereSql.isEmpty()) {
+            orParts.append(QStringLiteral("(") + tc.whereSql + QStringLiteral(")"));
+            for (auto it = tc.bindings.cbegin(); it != tc.bindings.cend(); ++it) {
+                clause.bindings.insert(it.key(), it.value());
+            }
+        }
+        if (!orParts.isEmpty()) {
+            wheres.append(QStringLiteral("(") + orParts.join(QStringLiteral(" OR ")) + QStringLiteral(")"));
         }
     }
 

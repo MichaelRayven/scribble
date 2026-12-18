@@ -176,12 +176,11 @@ void DiaryController::applySearchAndFilters()
                 hasWords = true;
             }
         }
-        if (hasTags && hasWords) {
-            m_searchManager.setStrategyById(QStringLiteral("combined"));
-        } else if (hasTags) {
+        if (hasTags && !hasWords) {
             m_searchManager.setStrategyById(QStringLiteral("tag"));
         } else {
-            m_searchManager.setStrategyById(QStringLiteral("keyword"));
+            // Both "#tag + text" (AND) and plain words without '#' (FTS5 text OR tag name)
+            m_searchManager.setStrategyById(QStringLiteral("combined"));
         }
     }
 
@@ -677,7 +676,7 @@ QString DiaryController::shortcutConflictForAction(const QString &actionKey, con
         {"search",        "Поиск по заметкам",          s.shortcutSearch},
         {"activity",      "Ваша активность",            s.shortcutActivity},
         {"save",          "Сохранить заметку",          s.shortcutSave},
-        {"toggleSidebar", "Свернуть / открыть сайдбар", s.shortcutToggleSidebar},
+        {"toggleSidebar", "Свернуть / открыть боковую панель", s.shortcutToggleSidebar},
         {"bold",          "Жирный текст",               s.shortcutBold},
         {"italic",        "Курсив",                     s.shortcutItalic},
         {"heading",       "Заголовок",                  s.shortcutHeading},

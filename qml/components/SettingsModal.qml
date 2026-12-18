@@ -74,7 +74,7 @@ Popup {
         { key: "search",        label: "Поиск по заметкам",          seq: diaryController.shortcutSearch,        defSeq: "Alt+S" },
         { key: "activity",      label: "Ваша активность",            seq: diaryController.shortcutActivity,      defSeq: "Alt+A" },
         { key: "save",          label: "Сохранить заметку",          seq: diaryController.shortcutSave,          defSeq: "Ctrl+S" },
-        { key: "toggleSidebar", label: "Свернуть / открыть сайдбар", seq: diaryController.shortcutToggleSidebar, defSeq: "Alt+B" },
+        { key: "toggleSidebar", label: "Свернуть / открыть боковую панель", seq: diaryController.shortcutToggleSidebar, defSeq: "Alt+B" },
         { key: "bold",          label: "Жирный текст",               seq: diaryController.shortcutBold,          defSeq: "Ctrl+B" },
         { key: "italic",        label: "Курсив",                     seq: diaryController.shortcutItalic,        defSeq: "Ctrl+I" },
         { key: "heading",       label: "Заголовок",                  seq: diaryController.shortcutHeading,       defSeq: "Ctrl+H" },
@@ -493,7 +493,7 @@ Popup {
                         Column {
                             Layout.fillWidth: true
                             spacing: 2
-                            Text { text: "Показывать компаньона в сайдбаре"; font.family: Theme.fontSans; font.pixelSize: 13; color: Theme.textPrimary }
+                            Text { text: "Показывать компаньона?"; font.family: Theme.fontSans; font.pixelSize: 13; color: Theme.textPrimary }
                             Text { text: "Отключите для режима абсолютного минимализма"; font.family: Theme.fontSans; font.pixelSize: 12; color: Theme.textMuted }
                         }
                         ScribbleToggle {
@@ -526,7 +526,7 @@ Popup {
                             Layout.fillWidth: true
                             spacing: 2
                             Text { text: "Напоминать о записи в дневнике"; font.family: Theme.fontSans; font.pixelSize: 13; color: Theme.textPrimary }
-                            Text { text: "Спокойный ежедневный ритуал ведения дневника"; font.family: Theme.fontSans; font.pixelSize: 12; color: Theme.textMuted }
+                            Text { text: "Ежедневный ритуал ведения дневника"; font.family: Theme.fontSans; font.pixelSize: 12; color: Theme.textMuted }
                         }
 
                         // Interactive Time Picker (clickable HH : MM with SpinBox model, wheel & arrows)
@@ -537,7 +537,8 @@ Popup {
                             Layout.maximumWidth: 108
                             height: 32
                             radius: 8
-                            opacity: diaryController.reminderEnabled ? 1.0 : 0.65
+                            enabled: diaryController.reminderEnabled
+                            opacity: enabled ? 1.0 : 0.55
                             color: Theme.bgSidebar
                             border.width: (hoursInput.activeFocus || minutesInput.activeFocus) ? 1.5 : 1
                             border.color: (hoursInput.activeFocus || minutesInput.activeFocus) ? Theme.accentWarm : Theme.borderSubtle
@@ -566,25 +567,28 @@ Popup {
                                         selectedTextColor: Theme.textPrimary
                                         horizontalAlignment: TextInput.AlignHCenter
                                         verticalAlignment: TextInput.AlignVCenter
-                                        validator: IntValidator { bottom: 0; top: 23 }
+                                        validator: RegularExpressionValidator { regularExpression: /^([01][0-9]?|2[0-3]?|[3-9])$/ }
                                         inputMethodHints: Qt.ImhDigitsOnly
                                         maximumLength: 2
                                         selectByMouse: true
 
                                         onActiveFocusChanged: {
                                             if (activeFocus) {
-                                                if (!diaryController.reminderEnabled) diaryController.reminderEnabled = true
                                                 selectAll()
                                             } else {
-                                                var v = parseInt(text, 10)
-                                                hoursSpin.value = isNaN(v) ? 0 : Math.max(0, Math.min(23, v))
-                                                root.commitReminderTime()
+                                                commitHours()
                                             }
                                         }
                                         function commitHours() {
                                             var v = parseInt(text, 10)
                                             hoursSpin.value = isNaN(v) ? 0 : Math.max(0, Math.min(23, v))
                                             root.commitReminderTime()
+                                        }
+                                        onTextEdited: {
+                                            if (text.length === 2 || (text.length === 1 && parseInt(text, 10) >= 3)) {
+                                                commitHours()
+                                                minutesInput.forceActiveFocus()
+                                            }
                                         }
                                         onEditingFinished: commitHours()
                                         Keys.onReturnPressed: function(ev) {
@@ -603,12 +607,10 @@ Popup {
                                             ev.accepted = true
                                         }
                                         Keys.onUpPressed: {
-                                            if (!diaryController.reminderEnabled) diaryController.reminderEnabled = true
                                             hoursSpin.increase()
                                             root.commitReminderTime()
                                         }
                                         Keys.onDownPressed: {
-                                            if (!diaryController.reminderEnabled) diaryController.reminderEnabled = true
                                             hoursSpin.decrease()
                                             root.commitReminderTime()
                                         }
@@ -616,7 +618,6 @@ Popup {
 
                                     WheelHandler {
                                         onWheel: function(ev) {
-                                            if (!diaryController.reminderEnabled) diaryController.reminderEnabled = true
                                             if (ev.angleDelta.y > 0) hoursSpin.increase()
                                             else if (ev.angleDelta.y < 0) hoursSpin.decrease()
                                             root.commitReminderTime()
@@ -649,25 +650,33 @@ Popup {
                                         selectedTextColor: Theme.textPrimary
                                         horizontalAlignment: TextInput.AlignHCenter
                                         verticalAlignment: TextInput.AlignVCenter
-                                        validator: IntValidator { bottom: 0; top: 59 }
+                                        validator: RegularExpressionValidator { regularExpression: /^[0-5][0-9]?$/ }
                                         inputMethodHints: Qt.ImhDigitsOnly
                                         maximumLength: 2
                                         selectByMouse: true
 
                                         onActiveFocusChanged: {
                                             if (activeFocus) {
-                                                if (!diaryController.reminderEnabled) diaryController.reminderEnabled = true
                                                 selectAll()
                                             } else {
-                                                var v = parseInt(text, 10)
-                                                minutesSpin.value = isNaN(v) ? 0 : Math.max(0, Math.min(59, v))
-                                                root.commitReminderTime()
+                                                commitMinutes()
                                             }
                                         }
                                         function commitMinutes() {
                                             var v = parseInt(text, 10)
                                             minutesSpin.value = isNaN(v) ? 0 : Math.max(0, Math.min(59, v))
                                             root.commitReminderTime()
+                                        }
+                                        onTextEdited: {
+                                            if (text.length === 2) {
+                                                commitMinutes()
+                                            }
+                                        }
+                                        Keys.onPressed: function(ev) {
+                                            if (ev.key === Qt.Key_Backspace && text.length === 0) {
+                                                hoursInput.forceActiveFocus()
+                                                ev.accepted = true
+                                            }
                                         }
                                         onEditingFinished: commitMinutes()
                                         Keys.onReturnPressed: function(ev) {
@@ -686,12 +695,10 @@ Popup {
                                             ev.accepted = true
                                         }
                                         Keys.onUpPressed: {
-                                            if (!diaryController.reminderEnabled) diaryController.reminderEnabled = true
                                             minutesSpin.increase()
                                             root.commitReminderTime()
                                         }
                                         Keys.onDownPressed: {
-                                            if (!diaryController.reminderEnabled) diaryController.reminderEnabled = true
                                             minutesSpin.decrease()
                                             root.commitReminderTime()
                                         }
@@ -699,7 +706,6 @@ Popup {
 
                                     WheelHandler {
                                         onWheel: function(ev) {
-                                            if (!diaryController.reminderEnabled) diaryController.reminderEnabled = true
                                             if (ev.angleDelta.y > 0) minutesSpin.increase()
                                             else if (ev.angleDelta.y < 0) minutesSpin.decrease()
                                             root.commitReminderTime()
